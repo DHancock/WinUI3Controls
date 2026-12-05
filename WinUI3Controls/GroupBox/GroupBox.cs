@@ -330,31 +330,4 @@ namespace AssyntSoftware.WinUI3Controls
             return new GroupBoxAutomationPeer(this);
         }
     }
-
-    public partial class GroupBoxAutomationPeer : FrameworkElementAutomationPeer
-    {
-        public GroupBoxAutomationPeer(GroupBox control) : base(control)
-        {
-        }
-
-        protected override string GetClassNameCore()
-        {
-            return "GroupBox";
-        }
-
-        protected override AutomationControlType GetAutomationControlTypeCore()
-        {
-            return AutomationControlType.Group;
-        }
-
-        protected override string GetNameCore()
-        {
-            if (((GroupBox)Owner).Heading is string str)
-            {
-                return str;
-            }
-
-            return base.GetNameCore();
-        }
-    }
 }
