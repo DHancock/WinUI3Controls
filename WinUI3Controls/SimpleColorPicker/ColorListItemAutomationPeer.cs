@@ -1,4 +1,5 @@
-﻿using Microsoft.UI.Xaml.Automation.Peers;
+﻿using Microsoft.UI;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 
 namespace AssyntSoftware.WinUI3Controls;
@@ -43,11 +44,10 @@ public partial class ColorListItemAutomationPeer : FrameworkElementAutomationPee
         // 
         // https://github.com/microsoft/microsoft-ui-xaml/issues/10303
 
-        string name = "color";
-
-        return name;
+        // closest match so may not differentiate between similar colors 
+        return ColorHelper.ToDisplayName(((ColorListItem)Owner).Color);
     }
-
+    
     protected override int GetSizeOfSetCore()
     {
         ColorList? parent = ((ColorListItem)Owner).Parent as ColorList;
