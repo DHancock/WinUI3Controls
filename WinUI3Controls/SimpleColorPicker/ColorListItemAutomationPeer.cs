@@ -39,8 +39,9 @@ public partial class ColorListItemAutomationPeer : FrameworkElementAutomationPee
     {
         //string name = base.GetNameCore(); // the attached property, or empty if not present
 
-        // the narator will ready all items in the grid one by one when it's opened
+        // the narator will ready all items in the flyout one by one when it's opened
         // that's 190 of them for the default large palette, which is completely impractical
+        // PopUps work correctly but are clipped to the window bounds
         // 
         // https://github.com/microsoft/microsoft-ui-xaml/issues/10303
 
@@ -62,32 +63,47 @@ public partial class ColorListItemAutomationPeer : FrameworkElementAutomationPee
 
     protected override int GetPositionInSetCore()
     {
-        ColorList? parent = ((ColorListItem)Owner).Parent as ColorList;
+        ColorListItem item = (ColorListItem)Owner;
+        ColorList? parent = item.Parent as ColorList;
 
         if (parent is not null)
         {
-            return parent.Children.IndexOf(Owner) + 1;   // use row definitions etc
+            int columns = parent.ColumnDefinitions.Count;
+            return (item.Y * columns) + item.X + 1;  
         }
 
         return base.GetPositionInSetCore();
     }
-
 
     public void Invoke() => ((ColorListItem)Owner).Invoke();
 
     public void AddToSelection()
     {
         throw new System.NotImplementedException();
+        // deselect any existing first
     }
 
     public void RemoveFromSelection()
     {
-        throw new System.NotImplementedException();
+        ((ColorListItem)Owner).IsSelected = false;
     }
 
     public void Select() => Invoke();
 
     public bool IsSelected => ((ColorListItem)Owner).IsSelected;
 
-    public IRawElementProviderSimple SelectionContainer => ProviderFromPeer(FrameworkElementAutomationPeer.CreatePeerForElement(Owner));
+    public IRawElementProviderSimple? SelectionContainer
+    {
+        get
+        {
+            ColorList? parent = ((ColorListItem)Owner).Parent as ColorList;
+
+            if (parent is not null)
+            {
+                return ProviderFromPeer(new ColorListAutomationPeer(parent));
+            }
+
+            return default;
+        }
+    }
 }

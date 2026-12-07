@@ -55,7 +55,11 @@ public sealed partial class ColorListItem : UserControl
         Scale = new Vector3(zoomFactor, zoomFactor, 1.0f);
     }
 
-    public bool IsSelected => Scale != Vector3.One;
+    public bool IsSelected
+    {
+        get => Scale != Vector3.One;
+        set => ResetZoom();
+    }
 
     public void Invoke()
     {
