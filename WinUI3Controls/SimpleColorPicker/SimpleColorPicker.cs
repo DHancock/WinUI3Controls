@@ -32,10 +32,9 @@ namespace AssyntSoftware.WinUI3Controls
         private DateTime lastKeyRepeat = DateTime.UtcNow;
         private SplitButton? pickButton;
         private Border? indicatorBorder;
-        private Grid? grid;
+        private ColorList? colorList;
         private Style? cellStyle;
         private Style? flyoutPresenterStyle;
-        private Border? selected;
 
         public SimpleColorPicker()
         {
@@ -49,7 +48,7 @@ namespace AssyntSoftware.WinUI3Controls
             if (TryAs<SplitButton>(GetTemplateChild("PART_PickButton"), out pickButton) &&
                 TryAs<Border>(pickButton.Content, out indicatorBorder) &&
                 TryAs<Flyout>(pickButton.Flyout, out Flyout? flyout) &&
-                TryAs<Grid>(flyout.Content, out grid))
+                TryAs<ColorList>(flyout.Content, out colorList))
             {
                 pickButton.Click += PickButton_Click;
                 pickButton.PreviewKeyUp += PickButton_PreviewKeyUp;
@@ -61,10 +60,9 @@ namespace AssyntSoftware.WinUI3Controls
                 flyout.Opened += Flyout_Opened;
                 flyout.Closed += Flyout_Closed;
 
-                grid.IsTabStop = true;
-                grid.PreviewKeyDown += Grid_PreviewKeyDown;
-                grid.PreviewKeyUp += Grid_PreviewKeyUp;
-                grid.PointerExited += Grid_PointerExited;
+                colorList.IsTabStop = true;
+                colorList.PreviewKeyDown += Grid_PreviewKeyDown;
+                colorList.PreviewKeyUp += Grid_PreviewKeyUp;
 
                 // changing the constraint value after the flyout has been shown will throw an exception
                 flyout.ShouldConstrainToRootBounds = ShouldConstrainToRootBounds;
@@ -98,11 +96,10 @@ namespace AssyntSoftware.WinUI3Controls
 
         private void Flyout_Opening(object? sender, object e)
         {
-            Debug.Assert(grid is not null);
-            Debug.Assert(selected is null);
-            Debug.Assert(grid.Children.All(x => x.Scale.Equals(Vector3.One)));
+            Debug.Assert(colorList is not null);
+            Debug.Assert(ZoomedItem is null);
 
-            if (grid.Children.Count == 0)
+            if (colorList.Children.Count == 0)
             {
                 if (IsCustomPalette)
                 {
@@ -122,6 +119,11 @@ namespace AssyntSoftware.WinUI3Controls
         {
             AttemptSelectCurrentColor();
             FlyoutOpened?.Invoke(this, true);
+
+            if (colorList is not null)
+            {
+                colorList.Owner = this;
+            }
         }
 
         private void Flyout_Closed(object? sender, object e)
@@ -129,11 +131,8 @@ namespace AssyntSoftware.WinUI3Controls
             // reset for when the flyout was dismissed without selecting a border
             IsFlyoutOpen = false;
 
-            if (selected is not null)
-            {
-                ResetZoom(selected);
-                selected = null;
-            }
+            ColorListItem? zoomedItem = ZoomedItem;
+            zoomedItem?.ResetZoom();
 
             FlyoutClosed?.Invoke(this, false);
         }
@@ -155,15 +154,7 @@ namespace AssyntSoftware.WinUI3Controls
             }
         }
 
-        private void Grid_PointerExited(object sender, PointerRoutedEventArgs e)
-        {
-            if (selected is not null)
-            {
-                ResetZoom(selected);
-            }
-
-            e.Handled = true;
-        }
+        private ColorListItem? ZoomedItem => colorList?.Children.FirstOrDefault(child => child.Scale != Vector3.One) as ColorListItem;
 
         private void Grid_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
         {
@@ -171,7 +162,7 @@ namespace AssyntSoftware.WinUI3Controls
 
             if (grid.Children.Count > 0)
             {
-                Debug.Assert(grid.Children.All(child => child is Border));
+                Debug.Assert(grid.Children.All(child => child is ColorListItem));
 
                 bool isTabKey = e.Key is VirtualKey.Tab;
                 bool isArrowKey = e.Key is VirtualKey.Up or VirtualKey.Down or VirtualKey.Left or VirtualKey.Right;
@@ -182,7 +173,8 @@ namespace AssyntSoftware.WinUI3Controls
                     {
                         lastKeyRepeat = DateTime.UtcNow;
 
-                        Border? newSelection = null;
+                        ColorListItem? currentItem = ZoomedItem;
+                        ColorListItem? nextItem = null;
                         VirtualKey key = e.Key;
 
                         if (isTabKey)
@@ -191,9 +183,9 @@ namespace AssyntSoftware.WinUI3Controls
 
                             if (isShiftKey)
                             {
-                                if (selected is null)
+                                if (currentItem is null)
                                 {
-                                    newSelection = (Border)grid.Children[grid.Children.Count - 1];
+                                    nextItem = (ColorListItem)grid.Children[grid.Children.Count - 1];
                                 }
                                 else
                                 {
@@ -202,9 +194,9 @@ namespace AssyntSoftware.WinUI3Controls
                             }
                             else
                             {
-                                if (selected is null)
+                                if (currentItem is null)
                                 {
-                                    newSelection = (Border)grid.Children[0];
+                                    nextItem = (ColorListItem)grid.Children[0];
                                 }
                                 else
                                 {
@@ -212,9 +204,9 @@ namespace AssyntSoftware.WinUI3Controls
                                 }
                             }
                         }
-                        else if (isArrowKey && (selected is null))
+                        else if (isArrowKey && (currentItem is null))
                         {
-                            newSelection = (Border)grid.Children[0];
+                            nextItem = (ColorListItem)grid.Children[0];
                         }
                         else if ((key is VirtualKey.Right) && (FlowDirection is FlowDirection.RightToLeft))
                         {
@@ -225,10 +217,10 @@ namespace AssyntSoftware.WinUI3Controls
                             key = VirtualKey.Right;
                         }
 
-                        if ((newSelection is null) && (selected is not null))
+                        if ((nextItem is null) && (currentItem is not null))
                         {
-                            Pos pos = new Pos(Grid.GetColumn(selected), Grid.GetRow(selected));
-                            Pos newPos;
+                            Pos pos = new Pos(currentItem.X, currentItem.Y);
+                            Pos newPos = default;
 
                             switch (key)
                             {
@@ -236,7 +228,6 @@ namespace AssyntSoftware.WinUI3Controls
                                 case VirtualKey.Down: newPos = MoveDown(pos); break;
                                 case VirtualKey.Left: newPos = MoveLeft(pos); break;
                                 case VirtualKey.Right: newPos = MoveRight(pos); break;
-                                default: Debug.Fail(key.ToString()); return;
                             }
 
                             int index = (grid.ColumnDefinitions.Count * newPos.Y) + newPos.X;
@@ -248,21 +239,16 @@ namespace AssyntSoftware.WinUI3Controls
                                 index -= Math.Max(0, newPos.Y - (last.Y + 1));
                             }
 
-                            newSelection = (Border)grid.Children[index];
-
-                            Debug.Assert(newPos.X == Grid.GetColumn(newSelection));
-                            Debug.Assert(newPos.Y == Grid.GetRow(newSelection));
+                            if (index >= 0 && index < grid.Children.Count)
+                            {
+                                nextItem = (ColorListItem)grid.Children[index];
+                            }
                         }
 
-                        if (newSelection is not null)
+                        if (nextItem is not null)
                         {
-                            if (selected is not null)
-                            {
-                                ResetZoom(selected);
-                            }
-
-                            selected = newSelection;
-                            ZoomOut(selected);
+                            currentItem?.ResetZoom();
+                            nextItem.ZoomOut();
                         }
                     }
                 }
@@ -275,20 +261,19 @@ namespace AssyntSoftware.WinUI3Controls
         {
             if ((e.Key == VirtualKey.Space) || (e.Key == VirtualKey.Enter) || (e.Key == VirtualKey.Escape) || (e.Key == VirtualKey.Back))
             {
-                Border? colorBorder = selected;
-
-                selected = null;
                 IsFlyoutOpen = false;
 
-                // check that the mouse hasn't been moved outside of the grid
-                if (colorBorder?.Scale.Equals(Vector3.One) == false)
-                {
-                    ResetZoom(colorBorder);
+                ColorListItem? currentItem = ZoomedItem;
 
-                    if ((e.Key != VirtualKey.Escape) && (e.Key != VirtualKey.Back))
+                // check that the mouse hasn't been moved outside of the grid
+                if (currentItem?.Scale.Equals(Vector3.One) == false)
+                {
+                    currentItem.ResetZoom();
+
+                    if ((e.Key == VirtualKey.Space) || (e.Key == VirtualKey.Enter))
                     {
                         // updates the color dependency property and raises a color changed event
-                        SetPickedColor(colorBorder);
+                        SetPickedColor(currentItem);
                     }
                 }
             }
@@ -440,7 +425,7 @@ namespace AssyntSoftware.WinUI3Controls
         private static void PalettePropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             SimpleColorPicker picker = (SimpleColorPicker)d;
-            picker.grid?.Children.Clear();
+            picker.colorList?.Children.Clear();
         }
 
         public int CellsPerColumn
@@ -458,7 +443,7 @@ namespace AssyntSoftware.WinUI3Controls
         private static void CellsPerColumnPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             SimpleColorPicker picker = (SimpleColorPicker)d;
-            picker.grid?.Children.Clear();
+            picker.colorList?.Children.Clear();
         }
 
         public bool ShouldConstrainToRootBounds
@@ -489,8 +474,8 @@ namespace AssyntSoftware.WinUI3Controls
 
         private void CreateCustomPaletteGrid()
         {
-            Debug.Assert(grid is not null);
-            Debug.Assert(grid.Children.Count == 0);
+            Debug.Assert(colorList is not null);
+            Debug.Assert(colorList.Children.Count == 0);
 
             int total = Palette.Count();
             int rows = Math.Min(CellsPerColumn, total);
@@ -511,7 +496,7 @@ namespace AssyntSoftware.WinUI3Controls
 
                     if (colorIndex < total)
                     {
-                        grid.Children.Add(CreateBorder(x, y, Palette.ElementAt(colorIndex)));
+                        colorList.Children.Add(CreateMenuItem(x, y, Palette.ElementAt(colorIndex)));
                     }
                 }
             }
@@ -519,33 +504,33 @@ namespace AssyntSoftware.WinUI3Controls
 
         private void SetGridColumnRowDefinitions(int columns, int rows)
         {
-            Debug.Assert(grid is not null);
+            Debug.Assert(colorList is not null);
 
-            if (grid.RowDefinitions.Count != rows)
+            if (colorList.RowDefinitions.Count != rows)
             {
-                grid.RowDefinitions.Clear();
+                colorList.RowDefinitions.Clear();
 
                 while (rows-- > 0)
                 {
-                    grid.RowDefinitions.Add(new RowDefinition());
+                    colorList.RowDefinitions.Add(new RowDefinition());
                 }
             }
 
-            if (grid.ColumnDefinitions.Count != columns)
+            if (colorList.ColumnDefinitions.Count != columns)
             {
-                grid.ColumnDefinitions.Clear();
+                colorList.ColumnDefinitions.Clear();
 
                 while (columns-- > 0)
                 {
-                    grid.ColumnDefinitions.Add(new ColumnDefinition());
+                    colorList.ColumnDefinitions.Add(new ColumnDefinition());
                 }
             }
         }
 
         private void CreateDefaultPaletteGrid()
         {
-            Debug.Assert(grid is not null);
-            Debug.Assert(grid.Children.Count == 0);
+            Debug.Assert(colorList is not null);
+            Debug.Assert(colorList.Children.Count == 0);
 
             int rows;
             int columns;
@@ -583,36 +568,44 @@ namespace AssyntSoftware.WinUI3Controls
                         colorIndex = PaletteOrientation == Orientation.Horizontal ? (x * cDefaultSamplesPerColor) + y : (y * cDefaultSamplesPerColor) + x;
                     }
 
-                    grid.Children.Add(CreateBorder(x, y, sRGB[colorIndex]));
+                    colorList.Children.Add(CreateMenuItem(x, y, sRGB[colorIndex]));
                 }
             }
         }
 
-        private Border CreateBorder(int x, int y, Color color)
+        private ColorListItem CreateMenuItem(int x, int y, Color color)
         {
-            Border border = new Border();
+            ColorListItem item = new ColorListItem(x, y, ZoomFactor, cellStyle, color);
 
-            border.Background = new SolidColorBrush(color);
-            border.ScaleTransition = new Vector3Transition();
-            border.ScaleTransition.Duration = TimeSpan.FromMilliseconds(200);
-            border.PointerEntered += Border_PointerEntered;
-            border.PointerReleased += Border_PointReleased;
+            item.PointerEntered += Border_PointerEntered;
+            item.PointerExited += Border_PointerExited;
+            item.IsTabStop = true;
 
-            if (CellStyle is not null)
+            return item;
+
+            void Border_PointerEntered(object sender, PointerRoutedEventArgs e)
             {
-                border.Style = CellStyle;
+                if (e.IsGenerated)
+                {
+                    return;
+                }
+
+                ColorListItem? previous = ZoomedItem;
+                previous?.ResetZoom();
+
+               ((ColorListItem)sender).ZoomOut();
             }
 
-            Grid.SetRow(border, y);
-            Grid.SetColumn(border, x);
-
-            return border;
+            static void Border_PointerExited(object sender, PointerRoutedEventArgs e)
+            {
+                ((ColorListItem)sender).ResetZoom();
+            }
         }
 
         private void AttemptSelectCurrentColor()
         {
-            Debug.Assert(grid is not null);
-            Debug.Assert(selected is null);
+            Debug.Assert(colorList is not null);
+            Debug.Assert(ZoomedItem is null);
 
             if (InitialSelectionMode == InitialSelection.None)
             {
@@ -621,9 +614,9 @@ namespace AssyntSoftware.WinUI3Controls
 
             if (InitialSelectionMode == InitialSelection.First)
             {
-                if (grid.Children.Count > 0)
+                if (colorList.Children.Count > 0)
                 {
-                    selected = grid.Children[0] as Border;
+                    ((ColorListItem)colorList.Children[0]).ZoomOut();
                 }
             }
             else
@@ -634,23 +627,23 @@ namespace AssyntSoftware.WinUI3Controls
                 }
 
                 double minDifference = double.MaxValue;
-                Border? exactMatch = null;
-                Border? closestMatch = null;
+                ColorListItem? exactMatch = null;
+                ColorListItem? closestMatch = null;
 
-                foreach (UIElement child in grid.Children)
+                foreach (UIElement child in colorList.Children)
                 {
-                    if (child is Border border)
+                    if (child is ColorListItem cell)
                     {
-                        double difference = SimpleColorDifference(Color, ((SolidColorBrush)border.Background).Color);
+                        double difference = SimpleColorDifference(Color, cell.Color);
 
                         if (difference < 0.00001)
                         {
-                            exactMatch = border;
+                            exactMatch = cell;
                             break;
                         }
                         else if (difference < minDifference)
                         {
-                            closestMatch = border;
+                            closestMatch = cell;
                             minDifference = difference;
                         }
                     }
@@ -658,23 +651,17 @@ namespace AssyntSoftware.WinUI3Controls
 
                 if (exactMatch is not null)
                 {
-                    selected = exactMatch;
+                    exactMatch.ZoomOut();
                 }
                 else if (InitialSelectionMode == InitialSelection.ClosestMatch)
                 {
-                    selected = closestMatch;
+                    closestMatch?.ZoomOut();
                 }
-            }
-
-            if (selected is not null)
-            {
-                ZoomOut(selected);
             }
         }
 
         public Style? CellStyle
         {
-            private get => cellStyle;
             set
             {
                 if ((value is not null) && (value.TargetType == typeof(Border)))
@@ -696,50 +683,9 @@ namespace AssyntSoftware.WinUI3Controls
             }
         }
 
-        private void ZoomOut(Border border)
+        public void SetPickedColor(ColorListItem cell)
         {
-            border.CenterPoint = new Vector3((float)(border.ActualWidth / 2.0), (float)(border.ActualHeight / 2.0), 1.0f);
-            Canvas.SetZIndex(border, 1);
-            border.Scale = new Vector3((float)ZoomFactor, (float)ZoomFactor, 1.0f);
-        }
-
-        private static void ResetZoom(Border border)
-        {
-            Canvas.SetZIndex(border, 0);
-            border.Scale = Vector3.One;
-        }
-
-        private void Border_PointerEntered(object sender, PointerRoutedEventArgs e)
-        {
-            if (e.IsGenerated)
-            {
-                return;
-            }
-
-            Border border = (Border)sender;
-
-            if (selected is not null)
-            {
-                ResetZoom(selected);
-            }
-
-            selected = border;
-            ZoomOut(border);
-        }
-
-        private void Border_PointReleased(object sender, PointerRoutedEventArgs e)
-        {
-            ResetZoom((Border)sender);
-            selected = null;
-            IsFlyoutOpen = false;
-
-            // updates the color dependency property and raises a color changed event
-            SetPickedColor((Border)sender);
-        }
-
-        private void SetPickedColor(Border border)
-        {
-            Color newColor = ((SolidColorBrush)border.Background).Color;
+            Color newColor = cell.Color;
 
             if (newColor != Color)
             {
@@ -747,7 +693,7 @@ namespace AssyntSoftware.WinUI3Controls
             }
         }
 
-        private record Pos(int X, int Y)   // record structs are in language version 10.0
+        private readonly record struct Pos(int X, int Y)
         {
             public Pos NextLeft() => new Pos(X - 1, Y);
             public Pos NextRight() => new Pos(X + 1, Y);
@@ -762,10 +708,10 @@ namespace AssyntSoftware.WinUI3Controls
 
         private bool IsInsideGrid(Pos pos)
         {
-            Debug.Assert(grid is not null);
+            Debug.Assert(colorList is not null);
 
-            int xCount = grid.ColumnDefinitions.Count;
-            int yCount = grid.RowDefinitions.Count;
+            int xCount = colorList.ColumnDefinitions.Count;
+            int yCount = colorList.RowDefinitions.Count;
 
             if ((pos.X < 0) || (pos.Y < 0) || (pos.X >= xCount) || (pos.Y >= yCount))
             {
@@ -794,11 +740,11 @@ namespace AssyntSoftware.WinUI3Controls
 
         private Pos Last()
         {
-            Debug.Assert(grid is not null);
+            Debug.Assert(colorList is not null);
 
-            int childCount = grid.Children.Count;
-            int xCount = grid.ColumnDefinitions.Count;
-            int yCount = grid.RowDefinitions.Count;
+            int childCount = colorList.Children.Count;
+            int xCount = colorList.ColumnDefinitions.Count;
+            int yCount = colorList.RowDefinitions.Count;
 
             if ((xCount * yCount) == childCount)
             {
@@ -815,10 +761,10 @@ namespace AssyntSoftware.WinUI3Controls
 
         private Pos MoveLeft(Pos currentPos)
         {
-            Debug.Assert(grid is not null);
+            Debug.Assert(colorList is not null);
 
-            int xCount = grid.ColumnDefinitions.Count;
-            int yCount = grid.RowDefinitions.Count;
+            int xCount = colorList.ColumnDefinitions.Count;
+            int yCount = colorList.RowDefinitions.Count;
 
             Pos newPos = currentPos.NextLeft();
 
@@ -881,11 +827,11 @@ namespace AssyntSoftware.WinUI3Controls
 
         private Pos MoveUp(Pos currentPos)
         {
-            Debug.Assert(grid is not null);
+            Debug.Assert(colorList is not null);
 
-            int childCount = grid.Children.Count;
-            int xCount = grid.ColumnDefinitions.Count;
-            int yCount = grid.RowDefinitions.Count;
+            int childCount = colorList.Children.Count;
+            int xCount = colorList.ColumnDefinitions.Count;
+            int yCount = colorList.RowDefinitions.Count;
 
             Pos newPos = currentPos.NextUp();
 

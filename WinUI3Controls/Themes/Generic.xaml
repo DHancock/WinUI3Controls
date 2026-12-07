@@ -79,8 +79,8 @@
                                             <Setter Property="Padding" Value="6"/>
                                         </Style>
                                     </Flyout.FlyoutPresenterStyle>
-                                    <Grid>
-                                        <Grid.Resources>
+                                    <local:ColorList>
+                                        <local:ColorList.Resources>
                                             <Style TargetType="Border">
                                                 <Setter Property="Width" Value="20"/>
                                                 <Setter Property="Height" Value="20"/>
@@ -88,8 +88,8 @@
                                                 <Setter Property="BorderThickness" Value="0"/>
                                                 <Setter Property="CornerRadius" Value="3"/>
                                             </Style>
-                                        </Grid.Resources>
-                                    </Grid>
+                                        </local:ColorList.Resources>
+                                    </local:ColorList>
                                 </Flyout>
                             </SplitButton.Flyout>
                         </SplitButton>
