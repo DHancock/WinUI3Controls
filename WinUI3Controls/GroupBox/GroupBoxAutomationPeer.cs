@@ -8,10 +8,7 @@ public partial class GroupBoxAutomationPeer : FrameworkElementAutomationPeer
     {
     }
 
-    protected override string GetClassNameCore()
-    {
-        return nameof(GroupBox);
-    }
+    protected override string GetClassNameCore() => nameof(GroupBox);
 
     protected override AutomationControlType GetAutomationControlTypeCore()
     {

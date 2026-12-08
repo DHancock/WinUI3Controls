@@ -10,10 +10,7 @@ public partial class ColorListItemAutomationPeer : FrameworkElementAutomationPee
     {
     }
 
-    protected override string GetClassNameCore()
-    {
-        return nameof(ColorListItem);
-    }
+    protected override string GetClassNameCore() => nameof(ColorListItem);
 
     protected override AutomationControlType GetAutomationControlTypeCore()
     {

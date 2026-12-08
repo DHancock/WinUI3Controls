@@ -12,10 +12,7 @@ public partial class ColorListAutomationPeer : FrameworkElementAutomationPeer, I
     {
     }
 
-    protected override string GetClassNameCore()
-    {
-        return nameof(ColorList);
-    }
+    protected override string GetClassNameCore() => nameof(ColorList);
 
     protected override AutomationControlType GetAutomationControlTypeCore()
     {
