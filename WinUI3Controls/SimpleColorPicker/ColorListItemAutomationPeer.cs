@@ -12,7 +12,7 @@ public partial class ColorListItemAutomationPeer : FrameworkElementAutomationPee
 
     protected override string GetClassNameCore()
     {
-        return "ColorListItem";
+        return nameof(ColorListItem);
     }
 
     protected override AutomationControlType GetAutomationControlTypeCore()
@@ -39,9 +39,9 @@ public partial class ColorListItemAutomationPeer : FrameworkElementAutomationPee
     {
         //string name = base.GetNameCore(); // the attached property, or empty if not present
 
-        // the narator will ready all items in the flyout one by one when it's opened
+        // the narator will read all items in the flyout one by one when it's opened
         // that's 190 of them for the default large palette, which is completely impractical
-        // PopUps work correctly but are clipped to the window bounds
+        // PopUps work correctly
         // 
         // https://github.com/microsoft/microsoft-ui-xaml/issues/10303
 

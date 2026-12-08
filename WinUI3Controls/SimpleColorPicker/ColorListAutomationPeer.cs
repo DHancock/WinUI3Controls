@@ -14,7 +14,7 @@ public partial class ColorListAutomationPeer : FrameworkElementAutomationPeer, I
 
     protected override string GetClassNameCore()
     {
-        return "ColorList";
+        return nameof(ColorList);
     }
 
     protected override AutomationControlType GetAutomationControlTypeCore()
@@ -32,23 +32,16 @@ public partial class ColorListAutomationPeer : FrameworkElementAutomationPeer, I
         return base.GetPatternCore(patternInterface);
     }
 
-
     public IRawElementProviderSimple[] GetSelection()
     {
-        ColorList? list = (ColorList)Owner;
-
-        if (list is not null)
+        foreach (UIElement? element in ((ColorList)Owner).Children)
         {
-            ColorListItem? item = list.Children.FirstOrDefault(x => ((ColorListItem)x)?.IsSelected == true) as ColorListItem;
-
-            if (item is not null)
+            if ((element is ColorListItem item) && item.IsSelected)
             {
-                IRawElementProviderSimple[] array = new IRawElementProviderSimple[1];
-                array[0] = ProviderFromPeer(new ColorListItemAutomationPeer(item));
-
+                return new IRawElementProviderSimple[1] { ProviderFromPeer(new ColorListItemAutomationPeer(item)) };
             }
         }
-
+        
         return [];
     }
 
